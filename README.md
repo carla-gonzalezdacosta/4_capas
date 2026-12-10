@@ -277,7 +277,7 @@ Una vez instalado, realizo los cambios que pide el enunciado:
 
 ## 10. Screencast
 
-Enlace al vídeo que muestra el funcionamiento de la práctica (alta disponibilidad incluida):
+Enlace al vídeo que muestra el funcionamiento de la práctica:
 
 [screencash](https://drive.google.com/file/d/1ARF96g-thOlGPdXJZPpCypgE0db7qKGp/view?usp=sharing)
 
