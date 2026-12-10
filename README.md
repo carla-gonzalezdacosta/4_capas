@@ -4,226 +4,285 @@
 #### 10/12/2026
 
 ## ÍNDICE:
-
-1. Direccionamiento IP
-Voy a utilizar una red interna propia:
-------------------------------------------------------------------------------------
-192.168.100.0/24
-Máquina	Dirección IP
-balanceadorCarla	192.168.100.10
-serverweb1Carla	192.168.100.11
-serverweb2Carla	192.168.100.12
-serverNFSC​​arla	192.168.100.13
-proxyBBDDCarla	192.168.100.14
-serverdatosCarla	192.168.100.21
-serverdatos2Carla	192.168.100.22
-serverdatos3Carla	192.168.100.23
-
-2. Crear la carpeta de trabajo y configurar Vagrantfile
-   En mi host voy a crear la carpeta de la tarea donde incluiré toda la información sobre la práctica, tiene la siguiente ruta:
-   C:\Users\User\Documents\ASIR_2\WEB\practica_4_capas
-
-   Una vez creada la carpeta, desde esa ruta abro el CMD y hago `vagrant init` para que se cree el Vagrantfile iniciar+l y luego editarlo según la tarea.
-
-   Abro el archivo Vagrantfile que se ha creado con vagrant init utilizando Visual Studio Code y voy ha editarlo para crear las ocho máquinas.
-
-   ![1º vm balanceador web, vagrantfile](images/vagrantfile_corregido.png)
+1. Introducción
+2. Direccionamiento IP
+3. Creación de la carpeta de trabajo y del Vagrantfile
+4. Fichero `.env`
+5. Scripts de aprovisionamiento
+6. Puesta en marcha de las máquinas
+7. Comprobación de las capas
+8. Instalación y personalización de WordPress
+9. Problemas encontrados y soluciones
+10. Screencast
 
 
-3. Crear el fichero .env
-  Voy a crear un archivo llamado .env en la misma carpeta donde están el Vagrantfile y la carpeta del proyecto.
-Este archivo contendrá las variables que utilizarán los scripts de instalación, principalmente las credenciales de WordPress y MariaDB.
+## 1. Introducción
+En esta práctica se instala el CMS **WordPress** sobre una arquitectura de **cuatro capas en alta disponibilidad**, desplegada con **Vagrant** y **VirtualBox** a partir de ocho máquinas virtuales. Todo el aprovisionamiento se automatiza con scripts Bash.
 
-![archivo .env](images/env_corregido.png)
+Las cuatro capas son:
 
-También voy a crear el archivo .env.exaple, el cual será una plantilla sin contraseñas reales que incluiré en el repositorio de GitHub de esta práctica.
+| Capa | Función | Máquinas |
+|------|---------|----------|
+| 1. Balanceador web | Recibe las peticiones HTTP y las reparte entre los servidores web (Nginx). | `balanceadorCarla` |
+| 2. Servidores web | Sirven WordPress y envían el código PHP a PHP-FPM. | `serverweb1Carla`, `serverweb2Carla` |
+| 3. Almacenamiento y PHP | Comparte los archivos de WordPress por NFS y procesa el PHP con PHP-FPM. | `serverNFSCarla` |
+| 4. Base de datos | Proxy HAProxy y clúster MariaDB Galera de tres nodos. | `proxyBBDDCarla`, `serverdatosCarla`, `serverdatos2Carla`, `serverdatos3Carla` |
 
 
-4. Crear la carpeta y scripts de provisionamiento.
- Esta carpeta contendrá todos los scripts Bash que utilizará Vagrant para instalar y configurar automáticamente los servicios.
+## 2. Direccionamiento IP
+   Se utiliza una red interna propia: **192.168.100.0/24**.
 
-  El primer scripts que creo es mariadb_galera.sh. Lo utilizaremos en los tres nodos de base de datos para:
+| Máquina | Dirección IP | Función |
+|---------|--------------|---------|
+| balanceadorCarla | 192.168.100.10 | Balanceador web (Nginx) |
+| serverweb1Carla | 192.168.100.11 | Servidor web 1 |
+| serverweb2Carla | 192.168.100.12 | Servidor web 2 |
+| serverNFSCarla | 192.168.100.13 | NFS + PHP-FPM |
+| proxyBBDDCarla | 192.168.100.14 | Balanceador de base de datos (HAProxy) |
+| serverdatosCarla | 192.168.100.21 | Nodo 1 de Galera |
+| serverdatos2Carla | 192.168.100.22 | Nodo 2 de Galera |
+| serverdatos3Carla | 192.168.100.23 | Nodo 3 de Galera |
+
+
+## 3. Creación de la carpeta de trabajo y del Vagrantfile
+
+En el equipo anfitrión creo la carpeta de la tarea, donde guardaré toda la información de la práctica:
+
+```
+C:\Users\User\Documents\ASIR_2\WEB\practica_4_capas
+```
+
+Desde esa ruta abro el CMD y ejecuto `vagrant init`, que genera el fichero `Vagrantfile`. A continuación lo abro con Visual Studio Code y lo edito para definir las ocho máquinas virtuales.
+
+![Vagrantfile con las ocho máquinas](imagenes/8vm_vagrantfile.png)
+
+![Definición de la primera máquina (balanceador web)](imagenes/maquina1_vagrantfile.png)
+
+
+
+## 4. Fichero `.env`
+
+Creo un archivo `.env` en la misma carpeta que el `Vagrantfile`. Contiene las variables que usan los scripts de instalación, principalmente las credenciales de WordPress y MariaDB.
+
+![Fichero .env](imagenes/env.png)
+
+También creo el archivo `.env.example`, una plantilla **sin contraseñas reales** que se incluye en el repositorio de GitHub en lugar del `.env` verdadero.
+
+
+## 5. Scripts de aprovisionamiento
+
+Todos los scripts se guardan en una carpeta de aprovisionamiento. Vagrant los ejecuta automáticamente al crear cada máquina.
+
+### 5.1. `mariadb_galera.sh` (nodos de base de datos)
+
+Se usa en los tres nodos de base de datos y se encarga de:
+
 - Instalar MariaDB y Galera.
 - Configurar la comunicación entre los tres nodos.
 - Crear el clúster sincronizado.
 - Preparar la base de datos y el usuario de WordPress.
 - Configurar los permisos de acceso.
 
-![scripts mariadb_galera.sh](images/prov_mariadb.png)
+![Script mariadb_galera.sh](imagenes/scripts_mariadb.png)
 
-El siguiente paso es crear los script del servidor NFS + PHP-FPM (nfs_php.sh).
-- NFS: almacenará WordPress y compartirá sus archivos con los dos servidores web.
-- PHP-FPM: procesará el código PHP que envíen los servidores web.
+### 5.2. `nfs_php.sh` (servidor NFS y PHP-FPM)
 
-![script NFS - PHP](images/prov_nfs.png)
+- **NFS** almacena WordPress y comparte sus archivos con los dos servidores web.
+- **PHP-FPM** procesa el código PHP que envían los servidores web.
 
-Lo que he configurado en ese script que vemos en la imagen es:
-- Instalamos NFS y PHP-FPM.
-- Descargamos WordPress y lo almacenamos en /var/www/html/wordpress.
-- Compartimos esa carpeta exclusivamente con los dos servidores web.
-- Activamos root_squash para que el usuario root de los clientes NFS no tenga privilegios de root en el servidor.
-- Configuramos PHP-FPM para escuchar en el puerto TCP 9000.
-- Limitamos las conexiones PHP-FPM a los dos servidores web.
-- Preparamos wp-config.php para conectar WordPress con HAProxy (192.168.100.14).
+Configuración realizada:
 
-Otro script que voy a crear es el de los servidores web (servidor_web.sh)
+- Instalación de NFS y PHP-FPM.
+- Descarga de WordPress en `/var/www/html/wordpress`.
+- Carpeta compartida exclusivamente con los dos servidores web.
+- `root_squash` activado, para que el usuario root de los clientes no tenga privilegios de root en el servidor.
+- PHP-FPM escuchando en el puerto TCP 9000 y limitado a los dos servidores web.
+- `wp-config.php` preparado para conectar WordPress con HAProxy (`192.168.100.14`).
 
-![script servidor web](images/prov_sweb.png)
+![Script nfs_php.sh](imagenes/script_nfs_php.png)
 
-En este script he configurado:
-- Instalamos Nginx y el cliente NFS.
-- Montamos la carpeta WordPress del servidor NFS.
-- Configuramos el montaje automático al arrancar.
-- Configuramos Nginx para servir WordPress.
-- Enviamos las peticiones PHP a PHP-FPM mediante TCP (puerto 9000).
-- Añadimos una cabecera X-Backend-Server para identificar qué servidor web responde.
-- Configuramos la IP real del visitante mediante X-Forwarded-For.
+### 5.3. `servidor_web.sh` (servidores web)
 
-Voy a utilizar el mismo script para los dos servidores porque ambos deben tener la misma configuración y así evitamos duplicar código.
+Se usa el mismo script en los dos servidores, porque deben tener la misma configuración y así se evita duplicar código.
 
+- Instalación de Nginx y del cliente NFS.
+- Montaje de la carpeta de WordPress del servidor NFS, con montaje automático al arrancar.
+- Configuración de Nginx para servir WordPress.
+- Envío de las peticiones PHP a PHP-FPM por TCP (puerto 9000).
+- Cabecera `X-Backend-Server`, para identificar qué servidor web responde.
+- Configuración de la IP real del visitante mediante `X-Forwarded-For`.
 
-Siguiente paso, crear el script de HAProxy (haproxy.sh). Será el balanceador de las conexiones a la base de datos.
-Su función será recibir las conexiones de WordPress y repartirlas entre los tres nodos MariaDB Galera.
+![Script servidor_web.sh](imagenes/script_servidor_web.png)
 
-![script haproxy](images/prov_haproxy.png)
+### 5.4. `haproxy.sh` (balanceador de la base de datos)
 
-Lo que he configurado en ese código:
-- Instalamos HAProxy.
-- Creamos un punto de entrada en la dirección 192.168.100.14, puerto 3306.
-- Configuramos los tres nodos MariaDB como servidores de destino.
-- Utilizamos leastconn para repartir las conexiones según el número de conexiones activas.
-- Activamos comprobaciones TCP para detectar nodos que dejan de responder.
-  
+Recibe las conexiones de WordPress y las reparte entre los tres nodos MariaDB Galera.
 
-Después, creo el script del balanceador de web Nginx (balanceador.sh). Su función será repartir las peticiones HTTP entre los dos servidores web.
+- Instalación de HAProxy.
+- Punto de entrada en `192.168.100.14:3306`.
+- Los tres nodos MariaDB como servidores de destino.
+- Algoritmo `leastconn`, que reparte las conexiones según las que haya activas en cada nodo.
+- Comprobaciones TCP para detectar los nodos que dejan de responder.
 
-![script balanceador nginx](images/script_nginx.png)
+![Script haproxy.sh](imagenes/haproxy.png)
 
+### 5.5. `balanceador.sh` (balanceador web)
 
-Ya tendríamos los cinco scripts de porvisionamiento:
-![script de provisionamiento](images/provisionamiento.png)
+Reparte las peticiones HTTP entre los dos servidores web con Nginx.
 
-Por último, edito el Vagrantfile para decirle a cada vm que tiene que mirar los scripts de provisionamiento correspondiente a cada vm para que ejecta ese código también cuando vaya a crear la vm.
+![Script balanceador.sh](imagenes/script_nginx.png)
 
-Ahora ya hago `vagrant up` para que se inicien y creen las 8 vms. 
+Con esto quedan creados los cinco scripts de aprovisionamiento:
 
+![Scripts de aprovisionamiento](imagenes/provisionamiento.png)
 
-5. Comprobación de las capas.
+Por último, edito el `Vagrantfile` para indicar a cada máquina qué script debe ejecutar al crearse.
 
-   5.1 Galera. Nodo 1
-   - `vagrant ssh serverdatosCarla`
-   - `sudo mariadb -e "SHOW STATUS LIKE 'wsrep_cluster_size'; SHOW STATUS LIKE 'wsrep_cluster_status'; SHOW STATUS LIKE 'wsrep_local_state_comment';"`
-     ![comprobación nodo 1 galera](images/comprobacion_galera.png)
+![Provisionamiento de Galera](imagenes/prov_mariadb.png)
 
-   5.2 HA Proxy y acceso a la base de datos.
-   Entro en serverNFSCarla `vagrant ssh serverNFSCarla`
-   ![comporbación NFS](images/comporbacion_NFS.png)
+![Provisionamiento de NFS](imagenes/prov_nfs.png)
 
-   ![acceso directo a nodo](images/acceso_nodo.png)
-   Se deniega el acceso al nodo.
+![Provisionamiento de los servidores web](imagenes/prov_sweb.png)
 
-   ![PHP-FPM](images/comprobacion.png)
+![Provisionamiento de HAProxy](imagenes/prov_haproxy.png)
 
-   5.3 Montaje NFS
-   Entro en serverweb1Carla:
-   ![comprobacion](images/comprobacion02.png)
 
-   Entro en serverweb2Carla:
-   ![comprobacion](images/comprobacion03.png)
+## 6. Puesta en marcha de las máquinas
 
-   5.4 Balanceador
-   ![comprobacion url](images/comprobacion_url.png)
+Con todo configurado, ejecuto desde la carpeta del proyecto:
 
+```bash
+vagrant up
+```
 
- 6. Instalar y personalizar Wordpress
-    Cuando escribo http://localhost:8080/wp-admin en el navegador del hosts para instalar Wordpress, la página me redirige a esta:  http://localhost/wp-admin/install.php
+Vagrant crea y aprovisiona las ocho máquinas virtuales.
 
-    Por lo que desde el directorio de mi carpeta entro en el CMD y pongo este comando:
-    ```bash
-    grep -n -E 'WP_HOME|WP_SITEURL|DB_HOST' /var/www/html/wordpress/wp-config.php
-    ```
-    Nos confirma que Wordpress recibe la petición sin el puerto 8080 y por eso redirige a esa url. El servidor serverweb1Carla responde bien pero ahora tengo que averiguar quien pierde el puerto por el camino, si el balanceador o los servidores web.
-    ![error](images/error01.png)
 
-   ![error](images/error02.png)
-   Esta imagen nos confirma que el puerto se pierde en los servidores web, en PHP o en wp-config.php
+## 7. Comprobación de las capas
 
- ![error](images/error_hosts.png)
+### 7.1. Clúster Galera
 
- El problema está en los dos servidores web. La variable $host no conserva el puerto 8080. Tenemos que sustituirla por $http_host. Por lo que ahora voy ha corregir ambos servidores:
- `vagrant ssh serverweb1Carla -c "sudo sed -i 's/fastcgi_param  HTTP_HOST        \$host;/fastcgi_param  HTTP_HOST        \$http_host;/' /etc/nginx/fastcgi_params"`
+Entro en el primer nodo y compruebo el estado del clúster:
 
- `vagrant ssh serverweb2Carla -c "sudo sed -i 's/fastcgi_param  HTTP_HOST        \$host;/fastcgi_param  HTTP_HOST        \$http_host;/' /etc/nginx/fastcgi_params"`
+```bash
+vagrant ssh serverdatosCarla
+sudo mariadb -e "SHOW STATUS LIKE 'wsrep_cluster_size'; SHOW STATUS LIKE 'wsrep_cluster_status'; SHOW STATUS LIKE 'wsrep_local_state_comment';"
+```
 
- Y ahora reinicio Nginx en ambos servidores:
- `vagrant ssh serverweb1Carla -c "sudo nginx -t && sudo systemctl restart nginx"`
+El resultado correcto es `wsrep_cluster_size = 3`, `wsrep_cluster_status = Primary` y `wsrep_local_state_comment = Synced`.
 
- `vagrant ssh serverweb2Carla -c "sudo nginx -t && sudo systemctl restart nginx"`
+![Comprobación de Galera](imagenes/comprobacion_galera.png)
 
- Por último, compruebo que se ha cambiado:
- `vagrant ssh serverweb1Carla -c "grep -n HTTP_HOST /etc/nginx/fastcgi_params"`
+### 7.2. HAProxy y acceso a la base de datos
 
- `vagrant ssh serverweb2Carla -c "grep -n HTTP_HOST /etc/nginx/fastcgi_params"`
+Desde `serverNFSCarla` compruebo que la conexión a la base de datos funciona a través de HAProxy:
 
- ![solucionado](images/solucionado.png)
+```bash
+vagrant ssh serverNFSCarla
+```
 
- Como vemos en la imagen, ya se ha solucionado y el puerto 8080 no debería perderse. Por ello, desde el navegador accedo a http://localhost:8080 para instalar WordPress.
- ![instalacion wordpress](images/instalacionwp.png)
+![Comprobación desde el servidor NFS](imagenes/comporbacion_NFS.png)
 
+También compruebo que el **acceso directo a un nodo de la base de datos está denegado** para el usuario de WordPress, de modo que solo se puede entrar por HAProxy.
 
- 7. Modificar sesión WordPress
-    Una vez que se ha instalado correctamente, voy a modificar lo que me pide el enunciado (tu nombre en el título, un tema distinto del que trae por defecto y al menos una entrada propia).
+![Acceso directo denegado](imagenes/acceso_nodo.png)
 
-    ![cambio titulo](images/titulowp.png)
-    ![cambio tema](images/enlacewp.png)
-    ![añadido usuario](images/usuariowp.png)
+### 7.3. PHP-FPM y montaje NFS
 
-    
-8. Screencash
-   Adjunto el enlace al vídeo sonbre el funcionamiento de la práctica:
-   [screencash](images/screencash_practica_disponibilidad.mp4)
+Compruebo que PHP-FPM está escuchando en el puerto 9000 y que los servidores web montan correctamente la carpeta compartida.
 
-   
- 
+![Comprobación 1](imagenes/comprobacion.png)
 
-   
-   
+En `serverweb1Carla`:
 
+![Montaje NFS en serverweb1Carla](imagenes/comprobacion02.png)
 
-  
-  
-   
+En `serverweb2Carla`:
 
+![Montaje NFS en serverweb2Carla](imagenes/comprobacion03.png)
 
+### 7.4. Balanceador web
 
+Compruebo que el balanceador reparte las peticiones entre los dos servidores web, observando la cabecera `X-Backend-Server`, que cambia de un servidor a otro.
 
+![Comprobación del balanceador](imagenes/comprobacion_url.png)
 
 
+## 8. Instalación y personalización de WordPress
 
+### 8.1. Instalación
 
+Accedo desde el navegador del anfitrión a `http://localhost:8080/wp-admin`. 
 
+## 9. Problemas encontrados y soluciones
 
+### Problema 1: WordPress redirige perdiendo el puerto 8080
 
+Al escribir `http://localhost:8080/wp-admin` para instalar WordPress, la página me redirigía a `http://localhost/wp-admin/install.php`, sin el puerto 8080.
 
+Ejecuté el siguiente comando para revisar la configuración de WordPress:
 
+```bash
+grep -n -E 'WP_HOME|WP_SITEURL|DB_HOST' /var/www/html/wordpress/wp-config.php
+```
 
+Esto confirmó que WordPress recibía la petición sin el puerto. El servidor `serverweb1Carla` respondía bien, así que había que averiguar en qué punto del camino se perdía: en el balanceador o en los servidores web.
 
+![Error de redirección](imagenes/error01.png)
 
+![Diagnóstico del error](imagenes/error02.png)
 
+El puerto se perdía en los servidores web: en `fastcgi_params`, la variable `$host` no conserva el puerto 8080.
 
+**Solución.** Sustituir `$host` por `$http_host` en ambos servidores web:
 
+```bash
+vagrant ssh serverweb1Carla -c "sudo sed -i 's/fastcgi_param  HTTP_HOST        \$host;/fastcgi_param  HTTP_HOST        \$http_host;/' /etc/nginx/fastcgi_params"
+vagrant ssh serverweb2Carla -c "sudo sed -i 's/fastcgi_param  HTTP_HOST        \$host;/fastcgi_param  HTTP_HOST        \$http_host;/' /etc/nginx/fastcgi_params"
+```
 
+Después reinicié Nginx en ambos:
 
+```bash
+vagrant ssh serverweb1Carla -c "sudo nginx -t && sudo systemctl restart nginx"
+vagrant ssh serverweb2Carla -c "sudo nginx -t && sudo systemctl restart nginx"
+```
 
+Y comprobé que el cambio se había aplicado:
 
+```bash
+vagrant ssh serverweb1Carla -c "grep -n HTTP_HOST /etc/nginx/fastcgi_params"
+vagrant ssh serverweb2Carla -c "grep -n HTTP_HOST /etc/nginx/fastcgi_params"
+```
 
 
+![Problema solucionado](imagenes/solucionado.png)
 
+Tras corregir el problema del puerto, el instalador funciona correctamente en `http://localhost:8080`.
 
+![Instalación de WordPress](imagenes/instalacionwp.png)
 
+### 9.1. Personalización
 
+Una vez instalado, realizo los cambios que pide el enunciado:
 
+1. **Título del sitio** con mi nombre.
+2. **Tema** distinto del que trae WordPress por defecto.
+3. **Una entrada propia** y un usuario añadido (colaborador).
 
+![Cambio de título](imagenes/titulowp.png)
+
+![Usuario añadido](imagenes/usuariowp.png)
+
+![Enlace de WordPress](imagenes/enlacewp.png)
+
+
+
+## 10. Screencast
+
+Enlace al vídeo que muestra el funcionamiento de la práctica (alta disponibilidad incluida):
+
+[Ver screencast](ENLACE_AL_VIDEO)
 
 
 
