@@ -54,17 +54,14 @@ C:\Users\User\Documents\ASIR_2\WEB\practica_4_capas
 
 Desde esa ruta abro el CMD y ejecuto `vagrant init`, que genera el fichero `Vagrantfile`. A continuación lo abro con Visual Studio Code y lo edito para definir las ocho máquinas virtuales.
 
-![Vagrantfile con las ocho máquinas](imagenes/8vm_vagrantfile.png)
-
-![Definición de la primera máquina (balanceador web)](imagenes/maquina1_vagrantfile.png)
-
+![Vagrantfile con las ocho máquinas](imagenes/vagrantfile_corregido.png)
 
 
 ## 4. Fichero `.env`
 
 Creo un archivo `.env` en la misma carpeta que el `Vagrantfile`. Contiene las variables que usan los scripts de instalación, principalmente las credenciales de WordPress y MariaDB.
 
-![Fichero .env](imagenes/env.png)
+![Fichero .env](imagenes/env_corregido.png)
 
 También creo el archivo `.env.example`, una plantilla **sin contraseñas reales** que se incluye en el repositorio de GitHub en lugar del `.env` verdadero.
 
@@ -83,7 +80,7 @@ Se usa en los tres nodos de base de datos y se encarga de:
 - Preparar la base de datos y el usuario de WordPress.
 - Configurar los permisos de acceso.
 
-![Script mariadb_galera.sh](imagenes/scripts_mariadb.png)
+![Script mariadb_galera.sh](imagenes/prov_mariadb.png)
 
 ### 5.2. `nfs_php.sh` (servidor NFS y PHP-FPM)
 
@@ -99,7 +96,7 @@ Configuración realizada:
 - PHP-FPM escuchando en el puerto TCP 9000 y limitado a los dos servidores web.
 - `wp-config.php` preparado para conectar WordPress con HAProxy (`192.168.100.14`).
 
-![Script nfs_php.sh](imagenes/script_nfs_php.png)
+![Script nfs_php.sh](imagenes/prov_nfs.png)
 
 ### 5.3. `servidor_web.sh` (servidores web)
 
@@ -112,7 +109,7 @@ Se usa el mismo script en los dos servidores, porque deben tener la misma config
 - Cabecera `X-Backend-Server`, para identificar qué servidor web responde.
 - Configuración de la IP real del visitante mediante `X-Forwarded-For`.
 
-![Script servidor_web.sh](imagenes/script_servidor_web.png)
+![Script servidor_web.sh](imagenes/prov_sweb.png)
 
 ### 5.4. `haproxy.sh` (balanceador de la base de datos)
 
@@ -124,7 +121,7 @@ Recibe las conexiones de WordPress y las reparte entre los tres nodos MariaDB Ga
 - Algoritmo `leastconn`, que reparte las conexiones según las que haya activas en cada nodo.
 - Comprobaciones TCP para detectar los nodos que dejan de responder.
 
-![Script haproxy.sh](imagenes/haproxy.png)
+![Script haproxy.sh](imagenes/prov_haproxy.png)
 
 ### 5.5. `balanceador.sh` (balanceador web)
 
