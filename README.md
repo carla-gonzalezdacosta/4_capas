@@ -279,7 +279,7 @@ Una vez instalado, realizo los cambios que pide el enunciado:
 
 Enlace al vídeo que muestra el funcionamiento de la práctica (alta disponibilidad incluida):
 
-[screencash](images/screencash_practica_disponibilidad.mp4)
+[screencash](https://drive.google.com/file/d/1ARF96g-thOlGPdXJZPpCypgE0db7qKGp/view?usp=sharing)
 
 
 
