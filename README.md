@@ -27,14 +27,14 @@ serverdatos3Carla	192.168.100.23
 
    Abro el archivo Vagrantfile que se ha creado con vagrant init utilizando Visual Studio Code y voy ha editarlo para crear las ocho máquinas.
 
-   ![1º vm balanceador web, vagrantfile](images/8vm_vagrantfile.png)
+   ![1º vm balanceador web, vagrantfile](images/vagrantfile_corregido.png)
 
 
 3. Crear el fichero .env
   Voy a crear un archivo llamado .env en la misma carpeta donde están el Vagrantfile y la carpeta del proyecto.
 Este archivo contendrá las variables que utilizarán los scripts de instalación, principalmente las credenciales de WordPress y MariaDB.
 
-![archivo .env](images/env.png)
+![archivo .env](images/env_corregido.png)
 
 También voy a crear el archivo .env.exaple, el cual será una plantilla sin contraseñas reales que incluiré en el repositorio de GitHub de esta práctica.
 
@@ -49,13 +49,13 @@ También voy a crear el archivo .env.exaple, el cual será una plantilla sin con
 - Preparar la base de datos y el usuario de WordPress.
 - Configurar los permisos de acceso.
 
-![scripts mariadb_galera.sh](images/scripts_mariadb.png)
+![scripts mariadb_galera.sh](images/prov_mariadb.png)
 
 El siguiente paso es crear los script del servidor NFS + PHP-FPM (nfs_php.sh).
 - NFS: almacenará WordPress y compartirá sus archivos con los dos servidores web.
 - PHP-FPM: procesará el código PHP que envíen los servidores web.
 
-![script NFS - PHP](images/script_nfs_php.png)
+![script NFS - PHP](images/prov_nfs.png)
 
 Lo que he configurado en ese script que vemos en la imagen es:
 - Instalamos NFS y PHP-FPM.
@@ -68,7 +68,7 @@ Lo que he configurado en ese script que vemos en la imagen es:
 
 Otro script que voy a crear es el de los servidores web (servidor_web.sh)
 
-![script servidor web](images/script_servidor_web.png)
+![script servidor web](images/prov_sweb.png)
 
 En este script he configurado:
 - Instalamos Nginx y el cliente NFS.
@@ -85,9 +85,9 @@ Voy a utilizar el mismo script para los dos servidores porque ambos deben tener 
 Siguiente paso, crear el script de HAProxy (haproxy.sh). Será el balanceador de las conexiones a la base de datos.
 Su función será recibir las conexiones de WordPress y repartirlas entre los tres nodos MariaDB Galera.
 
-![script haproxy](images/haproxy.png)
+![script haproxy](images/prov_haproxy.png)
 
-Lo qu ehe configurado en ese código:
+Lo que he configurado en ese código:
 - Instalamos HAProxy.
 - Creamos un punto de entrada en la dirección 192.168.100.14, puerto 3306.
 - Configuramos los tres nodos MariaDB como servidores de destino.
