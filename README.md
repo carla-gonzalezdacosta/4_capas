@@ -108,7 +108,86 @@ Por último, edito el Vagrantfile para decirle a cada vm que tiene que mirar los
 Ahora ya hago `vagrant up` para que se inicien y creen las 8 vms. 
 
 
+5. Comprobación de las capas.
 
+   5.1 Galera. Nodo 1
+   - `vagrant ssh serverdatosCarla`
+   - `sudo mariadb -e "SHOW STATUS LIKE 'wsrep_cluster_size'; SHOW STATUS LIKE 'wsrep_cluster_status'; SHOW STATUS LIKE 'wsrep_local_state_comment';"`
+     ![comprobación nodo 1 galera](images/comprobacion_galera.png)
+
+   5.2 HA Proxy y acceso a la base de datos.
+   Entro en serverNFSCarla `vagrant ssh serverNFSCarla`
+   ![comporbación NFS](images/comporbacion_NFS.png)
+
+   ![acceso directo a nodo](images/acceso_nodo.png)
+   Se deniega el acceso al nodo.
+
+   ![PHP-FPM](images/comprobacion.png)
+
+   5.3 Montaje NFS
+   Entro en serverweb1Carla:
+   ![comprobacion](images/comprobacion02.png)
+
+   Entro en serverweb2Carla:
+   ![comprobacion](images/comprobacion03.png)
+
+   5.4 Balanceador
+   ![comprobacion url](images/comprobacion_url.png)
+
+
+ 6. Instalar y personalizar Wordpress
+    Cuando escribo http://localhost:8080/wp-admin en el navegador del hosts para instalar Wordpress, la página me redirige a esta:  http://localhost/wp-admin/install.php
+
+    Por lo que desde el directorio de mi carpeta entro en el CMD y pongo este comando:
+    ```bash
+    grep -n -E 'WP_HOME|WP_SITEURL|DB_HOST' /var/www/html/wordpress/wp-config.php
+    ```
+    Nos confirma que Wordpress recibe la petición sin el puerto 8080 y por eso redirige a esa url. El servidor serverweb1Carla responde bien pero ahora tengo que averiguar quien pierde el puerto por el camino, si el balanceador o los servidores web.
+    ![error](images/error01.png)
+
+   ![error](images/error02.png)
+   Esta imagen nos confirma que el puerto se pierde en los servidores web, en PHP o en wp-config.php
+
+ ![error](images/error_hosts.png)
+
+ El problema está en los dos servidores web. La variable $host no conserva el puerto 8080. Tenemos que sustituirla por $http_host. Por lo que ahora voy ha corregir ambos servidores:
+ `vagrant ssh serverweb1Carla -c "sudo sed -i 's/fastcgi_param  HTTP_HOST        \$host;/fastcgi_param  HTTP_HOST        \$http_host;/' /etc/nginx/fastcgi_params"`
+
+ `vagrant ssh serverweb2Carla -c "sudo sed -i 's/fastcgi_param  HTTP_HOST        \$host;/fastcgi_param  HTTP_HOST        \$http_host;/' /etc/nginx/fastcgi_params"`
+
+ Y ahora reinicio Nginx en ambos servidores:
+ `vagrant ssh serverweb1Carla -c "sudo nginx -t && sudo systemctl restart nginx"`
+
+ `vagrant ssh serverweb2Carla -c "sudo nginx -t && sudo systemctl restart nginx"`
+
+ Por último, compruebo que se ha cambiado:
+ `vagrant ssh serverweb1Carla -c "grep -n HTTP_HOST /etc/nginx/fastcgi_params"`
+
+ `vagrant ssh serverweb2Carla -c "grep -n HTTP_HOST /etc/nginx/fastcgi_params"`
+
+ ![solucionado](images/solucionado.png)
+
+ Como vemos en la imagen, ya se ha solucionado y el puerto 8080 no debería perderse. Por ello, desde el navegador accedo a http://localhost:8080 para instalar WordPress.
+ ![instalacion wordpress](images/instalacionwp.png)
+
+
+ 7. Modificar sesión WordPress
+    Una vez que se ha instalado correctamente, voy a modificar lo que me pide el enunciado (tu nombre en el título, un tema distinto del que trae por defecto y al menos una entrada propia).
+
+    ![cambio titulo](images/titulowp.png)
+    ![cambio tema](images/enlacewp.png)
+    ![añadido usuario](images/usuariowp.png)
+
+    
+8. Screencash
+   Adjunto el enlace al vídeo sonbre el funcionamiento de la práctica:
+   [screencash](images/screencash_practica_disponibilidad.mp4)
+
+   
+ 
+
+   
+   
 
 
   
